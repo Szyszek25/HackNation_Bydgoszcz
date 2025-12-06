@@ -924,7 +924,7 @@
     map.on('load', () => {
       document.getElementById('loading').style.display = 'none';
       
-      // Dodaj warstwę 3D budynków
+      // Dodaj warstwę 3D budynków z kolorowymi gradientami
       map.addLayer({
         'id': '3d-buildings',
         'source': 'composite',
@@ -933,7 +933,15 @@
         'type': 'fill-extrusion',
         'minzoom': 15,
         'paint': {
-          'fill-extrusion-color': '#aaa',
+          // Kolorowy gradient w zależności od wysokości budynku
+          'fill-extrusion-color': [
+            'interpolate',
+            ['linear'],
+            ['get', 'height'],
+            0, '#8F38FE',      // Fioletowy dla niskich budynków
+            50, '#6B2FD9',     // Ciemny fiolet dla średnich
+            100, '#4A90E2'     // Niebieski dla wysokich
+          ],
           'fill-extrusion-height': [
             'interpolate',
             ['linear'],
@@ -948,9 +956,11 @@
             15, 0,
             15.05, ['get', 'min_height']
           ],
-          'fill-extrusion-opacity': 0.6
+          'fill-extrusion-opacity': 0.8
         }
       });
+
+      console.log('✅ Warstwa budynków 3D Bydgoszczy dodana');
 
       // Dodaj Custom Layer z modelem 3D na budynku (opcjonalnie - można włączyć przyciskiem)
       // addCustom3DLayer(); // Odkomentuj, aby włączyć automatycznie
