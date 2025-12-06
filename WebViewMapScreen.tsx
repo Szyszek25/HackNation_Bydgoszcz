@@ -89,6 +89,22 @@ const WebViewMapScreen: React.FC<WebViewMapScreenProps> = ({
   <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script>
+    // Sprawdź czy Three.js jest załadowany
+    window.addEventListener('load', function() {
+      if (typeof THREE === 'undefined') {
+        console.error('❌ Three.js nie został załadowany!');
+      } else {
+        console.log('✅ Three.js załadowany:', THREE.REVISION);
+      }
+      
+      if (typeof THREE.GLTFLoader === 'undefined') {
+        console.error('❌ GLTFLoader nie został załadowany!');
+      } else {
+        console.log('✅ GLTFLoader załadowany');
+      }
+    });
+  </script>
   <style>
     * {
       margin: 0;
@@ -365,8 +381,10 @@ const WebViewMapScreen: React.FC<WebViewMapScreenProps> = ({
   <div id="model3dModal">
     <div id="model3dModalContent">
       <div id="modelSelector">
-        <button class="modelButton active" data-model="model3d">Model 1</button>
-        <button class="modelButton" data-model="building">Model 2</button>
+        <button class="modelButton active" data-model="model3d">Budynek GLB</button>
+        <button class="modelButton" data-model="building">Model 3D</button>
+        <button class="modelButton" data-model="car">Samochód</button>
+        <button class="modelButton" data-model="simple">Prosty Model</button>
       </div>
       <button id="closeModelButton">✕ Zamknij</button>
       <canvas id="model3dCanvas"></canvas>
@@ -966,10 +984,20 @@ const WebViewMapScreen: React.FC<WebViewMapScreenProps> = ({
       tryLoadModel(0);
       
 
-      // Animacja
+      // Animacja - upewnij się, że jest wywoływana
       let rotation = 0;
+      let animationId = null;
+      
       function animate() {
-        requestAnimationFrame(animate);
+        if (!container || !container.parentNode) {
+          // Kontener został usunięty, zatrzymaj animację
+          if (animationId) {
+            cancelAnimationFrame(animationId);
+          }
+          return;
+        }
+        
+        animationId = requestAnimationFrame(animate);
         
         rotation += 0.01;
         
@@ -978,17 +1006,29 @@ const WebViewMapScreen: React.FC<WebViewMapScreenProps> = ({
           gltfModel.rotation.y = rotation;
         } else {
           // Obróć fallback sześcian i obręcz
-          fallbackCube.rotation.x = rotation;
-          fallbackCube.rotation.y = rotation * 0.7;
-          ring.rotation.z = rotation * 0.5;
+          if (fallbackCube) {
+            fallbackCube.rotation.x = rotation;
+            fallbackCube.rotation.y = rotation * 0.7;
+          }
+          if (ring) {
+            ring.rotation.z = rotation * 0.5;
+          }
         }
         
         // Pulsowanie światła
-        pointLight.intensity = 0.8 + Math.sin(rotation * 2) * 0.3;
+        if (pointLight) {
+          pointLight.intensity = 0.8 + Math.sin(rotation * 2) * 0.3;
+        }
         
-        renderer.render(scene, camera);
+        // Renderuj tylko jeśli kontener jest widoczny
+        if (container.style.display !== 'none') {
+          renderer.render(scene, camera);
+        }
       }
+      
+      // Rozpocznij animację
       animate();
+      console.log('✅ Animacja rozpoczęta');
 
       // Aktualizuj pozycję elementu przy poruszaniu mapą
       function updatePosition() {

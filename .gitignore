@@ -1,0 +1,72 @@
+# Duże pliki 3D modeli
+*.obj
+*.glb
+*.gltf
+*.fbx
+*.dae
+*.3ds
+*.blend
+*.max
+*.c4d
+*.ma
+*.mb
+
+# Archiwa i kompresje
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tar.bz2
+*.gz
+*.bz2
+
+# Duże pliki wideo
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.wmv
+*.flv
+*.webm
+
+# Duże pliki audio
+*.wav
+*.flac
+*.aac
+*.m4a
+
+# Duże obrazy (jeśli są bardzo duże)
+# *.psd
+# *.tiff
+# *.tif
+
+# Pliki binarne
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Node modules (jeśli jeszcze nie są ignorowane)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build outputs
+dist/
+build/
+*.log
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+

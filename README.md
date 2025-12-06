@@ -107,3 +107,4 @@ Element automatycznie śledzi pozycję budynku przy poruszaniu mapą.
 - Sprawdź uprawnienia do lokalizacji w ustawieniach aplikacji
 - Upewnij się, że GPS jest włączony
 
+
