@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa 3D Bydgoszczy</title>
+  <script src='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js'></script>
+  <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css' rel='stylesheet' />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    #map {
+      width: 100%;
+      height: 100vh;
+    }
+    .info-panel {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      max-width: 300px;
+      z-index: 1000;
+    }
+    .info-panel h2 {
+      margin: 0 0 10px 0;
+      color: #8F38FE;
+      font-size: 20px;
+    }
+    .info-panel p {
+      margin: 5px 0;
+      font-size: 14px;
+      color: #333;
+    }
+    .control-buttons {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 1000;
+    }
+    .btn {
+      background: #8F38FE;
+      color: white;
+      border: none;
+      padding: 15px 30px;
+      border-radius: 25px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(143, 56, 254, 0.4);
+      transition: all 0.3s ease;
+    }
+    .btn:hover {
+      background: #7A2FD9;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(143, 56, 254, 0.5);
+    }
+    .btn:active {
+      transform: translateY(0);
+    }
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10000;
+      background: rgba(143, 56, 254, 0.95);
+      color: white;
+      padding: 30px 50px;
+      border-radius: 15px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="loading">Ładowanie mapy Bydgoszczy...</div>
+
+  <div class="info-panel">
+    <h2>🏙️ Bydgoszcz 3D</h2>
+    <p><strong>Centrum:</strong> ul. Grodzka</p>
+    <p><strong>Widok:</strong> Budynki 3D</p>
+    <p><strong>Nachylenie:</strong> 60°</p>
+    <p id="buildingCount">Budynki: ładowanie...</p>
+  </div>
+
+  <div class="control-buttons">
+    <button class="btn" onclick="flyToStareMiasto()">🏛️ Stare Miasto</button>
+    <button class="btn" onclick="flyToGrodzka()">📍 Grodzka</button>
+    <button class="btn" onclick="flyToOpera()">🎭 Opera Nova</button>
+    <button class="btn" onclick="toggleBuildings()">🏗️ Budynki ON/OFF</button>
+  </div>
+
+  <script>
+    // Token Mapbox
+    const MAPBOX_TOKEN = 'pk.eyJ1Ijoic3p5c3plazI1IiwiYSI6ImNtaGR6cHEzYzA4OW8yaXI0NGV5Y2hwMGIifQ.hC4QcvtEKvWM2ndchzIyDg';
+
+    // Współrzędne Bydgoszczy
+    const LOCATIONS = {
+      grodzka: [18.0076, 53.1235],      // ul. Grodzka
+      stareMiasto: [18.0084, 53.1241],  // Stary Rynek
+      opera: [18.0058, 53.1230],        // Opera Nova
+      ratusz: [18.0090, 53.1238]        // Ratusz
+    };
+
+    // Inicjalizacja mapy
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+
+    const map = new mapboxgl.Map({
+      container: 'map',
+      // Używamy stylu z budynkami 3D
+      style: 'mapbox://styles/mapbox/streets-v12',
+      center: LOCATIONS.grodzka,
+      zoom: 16.5,
+      pitch: 60,  // Nachylenie dla widoku 3D
+      bearing: -17.6,
+      antialias: true
+    });
+
+    let buildingsVisible = true;
+
+    // Dodaj kontrolki nawigacji
+    map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+
+    // Dodaj kontrolkę fullscreen
+    map.addControl(new mapboxgl.FullscreenControl(), 'top-right');
+
+    // Po załadowaniu mapy
+    map.on('load', () => {
+      console.log('✅ Mapa załadowana');
+
+      // Ukryj loading
+      document.getElementById('loading').style.display = 'none';
+
+      // Dodaj warstwę budynków 3D
+      map.addLayer({
+        'id': '3d-buildings',
+        'source': 'composite',
+        'source-layer': 'building',
+        'filter': ['==', 'extrude', 'true'],
+        'type': 'fill-extrusion',
+        'minzoom': 15,
+        'paint': {
+          // Kolor budynków - gradient od fioletu do niebieskiego
+          'fill-extrusion-color': [
+            'interpolate',
+            ['linear'],
+            ['get', 'height'],
+            0, '#8F38FE',
+            50, '#6B2FD9',
+            100, '#4A90E2'
+          ],
+
+          // Wysokość budynków
+          'fill-extrusion-height': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            15, 0,
+            15.05, ['get', 'height']
+          ],
+
+          // Podstawa budynku
+          'fill-extrusion-base': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            15, 0,
+            15.05, ['get', 'min_height']
+          ],
+
+          // Przezroczystość
+          'fill-extrusion-opacity': 0.8
+        }
+      });
+
+      console.log('✅ Warstwa budynków 3D dodana');
+
+      // Dodaj markery dla ważnych miejsc
+      addMarker(LOCATIONS.grodzka, '📍 Ul. Grodzka', '#8F38FE');
+      addMarker(LOCATIONS.stareMiasto, '🏛️ Stare Miasto', '#FF6B6B');
+      addMarker(LOCATIONS.opera, '🎭 Opera Nova', '#4A90E2');
+      addMarker(LOCATIONS.ratusz, '🏛️ Ratusz', '#FFD700');
+
+      // Animacja początkowa - okrążenie
+      animateCamera();
+
+      // Policz budynki
+      setTimeout(() => {
+        const features = map.queryRenderedFeatures({ layers: ['3d-buildings'] });
+        document.getElementById('buildingCount').textContent =
+          `Budynki: ${features.length} widocznych`;
+      }, 1000);
+    });
+
+    // Funkcja dodająca marker
+    function addMarker(coords, label, color) {
+      // Utwórz element markera
+      const el = document.createElement('div');
+      el.style.width = '30px';
+      el.style.height = '30px';
+      el.style.borderRadius = '50%';
+      el.style.backgroundColor = color;
+      el.style.border = '3px solid white';
+      el.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
+      el.style.cursor = 'pointer';
+
+      // Dodaj marker
+      const marker = new mapboxgl.Marker({
+        element: el
+      })
+        .setLngLat(coords)
+        .setPopup(new mapboxgl.Popup({ offset: 25 })
+          .setHTML(`<div style="padding: 10px; font-weight: 600;">${label}</div>`))
+        .addTo(map);
+
+      return marker;
+    }
+
+    // Funkcja animacji kamery
+    function animateCamera() {
+      const duration = 15000; // 15 sekund
+      const start = Date.now();
+      const initialBearing = map.getBearing();
+
+      function frame() {
+        const elapsed = Date.now() - start;
+        if (elapsed < duration) {
+          const progress = elapsed / duration;
+          const bearing = initialBearing + (360 * progress);
+          map.setBearing(bearing);
+          requestAnimationFrame(frame);
+        }
+      }
+
+      // Uruchom animację po 2 sekundach
+      setTimeout(() => {
+        console.log('🎬 Rozpoczynam animację kamery');
+        frame();
+      }, 2000);
+    }
+
+    // Funkcje nawigacji
+    function flyToStareMiasto() {
+      map.flyTo({
+        center: LOCATIONS.stareMiasto,
+        zoom: 17,
+        pitch: 65,
+        bearing: 45,
+        duration: 2000,
+        essential: true
+      });
+    }
+
+    function flyToGrodzka() {
+      map.flyTo({
+        center: LOCATIONS.grodzka,
+        zoom: 16.5,
+        pitch: 60,
+        bearing: -17.6,
+        duration: 2000,
+        essential: true
+      });
+    }
+
+    function flyToOpera() {
+      map.flyTo({
+        center: LOCATIONS.opera,
+        zoom: 17.5,
+        pitch: 70,
+        bearing: 120,
+        duration: 2000,
+        essential: true
+      });
+    }
+
+    // Przełącznik budynków
+    function toggleBuildings() {
+      buildingsVisible = !buildingsVisible;
+
+      if (buildingsVisible) {
+        map.setLayoutProperty('3d-buildings', 'visibility', 'visible');
+        console.log('✅ Budynki 3D włączone');
+      } else {
+        map.setLayoutProperty('3d-buildings', 'visibility', 'none');
+        console.log('❌ Budynki 3D wyłączone');
+      }
+    }
+
+    // Aktualizuj licznik budynków przy poruszaniu
+    map.on('moveend', () => {
+      const features = map.queryRenderedFeatures({ layers: ['3d-buildings'] });
+      document.getElementById('buildingCount').textContent =
+        `Budynki: ${features.length} widocznych`;
+    });
+
+    // Interakcja z budynkami
+    map.on('click', '3d-buildings', (e) => {
+      const feature = e.features[0];
+      const height = feature.properties.height || 'nieznana';
+
+      new mapboxgl.Popup()
+        .setLngLat(e.lngLat)
+        .setHTML(`
+          <div style="padding: 10px;">
+            <h3 style="margin: 0 0 5px 0; color: #8F38FE;">🏢 Budynek</h3>
+            <p style="margin: 5px 0;"><strong>Wysokość:</strong> ${height}m</p>
+            <p style="margin: 5px 0; font-size: 12px; color: #666;">
+              ${e.lngLat.lat.toFixed(6)}, ${e.lngLat.lng.toFixed(6)}
+            </p>
+          </div>
+        `)
+        .addTo(map);
+    });
+
+    // Zmień kursor nad budynkami
+    map.on('mouseenter', '3d-buildings', () => {
+      map.getCanvas().style.cursor = 'pointer';
+    });
+
+    map.on('mouseleave', '3d-buildings', () => {
+      map.getCanvas().style.cursor = '';
+    });
+
+    console.log('🗺️ Mapa 3D Bydgoszczy zainicjalizowana');
+  </script>
+</body>
+</html>
